@@ -1,0 +1,20 @@
+stateDiagram-v2
+    [*] --> MISS: GET locationNbr
+    MISS --> L1_HIT: hot key in Caffeine
+    L1_HIT --> [*]: return
+    MISS --> REDIS_HIT: key exists
+    REDIS_HIT --> [*]: return JSON
+    MISS --> LOCKED_LOAD: SETNX lock acquired
+    MISS --> WAIT_OR_MDM: lock held by peer
+    WAIT_OR_MDM --> REDIS_HIT: peer populated
+    WAIT_OR_MDM --> MDM_FALLBACK: still miss
+    MDM_FALLBACK --> [*]: return (no cache write)
+    LOCKED_LOAD --> DOUBLE_CHECK: re-read Redis
+    DOUBLE_CHECK --> REDIS_HIT: populated while waiting
+    DOUBLE_CHECK --> MDM_LOAD: still miss
+    MDM_LOAD --> CACHED: write Redis + org SETs + optional L1
+    CACHED --> [*]: return
+    CACHED --> INVALIDATED: RabbitMQ location.changed
+  INVALIDATED --> MISS: key deleted + L1 evicted
+    CACHED --> EXPIRED: TTL jitter elapsed
+    EXPIRED --> MISS
